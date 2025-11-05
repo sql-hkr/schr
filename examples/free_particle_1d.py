@@ -5,11 +5,13 @@ Demonstrates quantum dispersion of a Gaussian wavepacket with animations.
 
 import jax.numpy as jnp
 import matplotlib.pyplot as plt
+from tqdm import tqdm
 
 from schr.qm.hamiltonian import ParticleInPotential
 from schr.qm.solvers import SplitStepFourier
 from schr.qm.wavefunction import gaussian_wavepacket, normalize
 from schr.utils.grid import create_grid_1d
+from schr.utils.paths import get_output_path
 from schr.utils.visualization import animate_wavefunction
 
 sigma0 = 2.0
@@ -34,7 +36,7 @@ psi0 = normalize(psi0, dx)
 solver = SplitStepFourier(hamiltonian)
 
 dt = 0.01
-num_steps = 2000
+num_steps = 600
 save_every = 10
 
 psi = psi0
@@ -42,7 +44,7 @@ psi_frames = [psi]
 times = [0.0]
 
 print("Evolving free particle...")
-for step in range(1, num_steps + 1):
+for step in tqdm(range(1, num_steps + 1), desc="Time evolution", unit="step"):
     psi = solver.step(psi, (step - 1) * dt, dt)
 
     if step % save_every == 0:
@@ -63,8 +65,8 @@ anim = animate_wavefunction(
 )
 
 print("Saving animation...")
-anim.save("free_particle_1d.mp4", writer="ffmpeg", fps=20, dpi=150)
-print("Animation saved to free_particle_1d.mp4")
+anim.save(get_output_path("free_particle_1d", "animation.mp4"), writer="ffmpeg", fps=20, dpi=150)
+print("Animation saved to free_particle_1d/animation.mp4")
 
 print("Creating width comparison plot...")
 
@@ -96,8 +98,8 @@ ax.legend()
 ax.set_title("Wavepacket Width Evolution")
 ax.grid(True, alpha=0.3)
 plt.tight_layout()
-plt.savefig("free_particle_1d_width.png", dpi=150)
-print("Width plot saved to free_particle_1d_width.png")
+plt.savefig(get_output_path("free_particle_1d", "width.png"), dpi=150)
+print("Width plot saved to free_particle_1d/width.png")
 
 print(f"\nFinal width: {numerical_widths[-1]:.3f} (numerical)")
 print(f"Final width: {theoretical_width(times[-1]):.3f} (theoretical)")

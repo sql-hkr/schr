@@ -11,6 +11,7 @@ from schr.qm.hamiltonian import ParticleInPotential
 from schr.qm.solvers import SplitStepFourier
 from schr.qm.wavefunction import normalize
 from schr.utils.grid import create_grid_2d
+from schr.utils.paths import get_output_path
 from schr.utils.visualization import animate_wavefunction_2d
 
 X, Y, dx, dy = create_grid_2d(-20, 20, 256, -20, 20, 256, dtype=jnp.float32)
@@ -61,8 +62,10 @@ anim_prob = animate_wavefunction_2d(
     interval=50,
 )
 
-anim_prob.save("quantum_vortex_2d_density.mp4", writer="ffmpeg", fps=20, dpi=100)
-print("Density animation saved to quantum_vortex_2d_density.mp4")
+anim_prob.save(
+    get_output_path("quantum_vortex_2d", "density.mp4"), writer="ffmpeg", fps=20, dpi=100
+)
+print("Density animation saved to quantum_vortex_2d/density.mp4")
 
 print("Creating phase animation...")
 anim_phase = animate_wavefunction_2d(
@@ -75,8 +78,8 @@ anim_phase = animate_wavefunction_2d(
     interval=50,
 )
 
-anim_phase.save("quantum_vortex_2d_phase.mp4", writer="ffmpeg", fps=20, dpi=100)
-print("Phase animation saved to quantum_vortex_2d_phase.mp4")
+anim_phase.save(get_output_path("quantum_vortex_2d", "phase.mp4"), writer="ffmpeg", fps=20, dpi=100)
+print("Phase animation saved to quantum_vortex_2d/phase.mp4")
 
 psi_final = psi_frames[-1]
 psi_x = jnp.gradient(psi_final, axis=1) / dx

@@ -141,6 +141,8 @@ def animate_wavefunction(
     interval: int = 50,
     figsize: tuple[float, float] = (12, 5),
     units: str = "a.u.",
+    setup_callback: Callable | None = None,
+    update_callback: Callable | None = None,
 ) -> animation.FuncAnimation:
     r"""Create publication-quality animation of time-evolving wavefunction.
 
@@ -154,6 +156,12 @@ def animate_wavefunction(
         interval: Time between frames in milliseconds
         figsize: Figure size (width, height) in inches
         units: Physical units label (default: "a.u.")
+        setup_callback: Optional function(fig, axes, x, psi0) -> dict
+            Called once to set up custom visualization elements.
+            Should return dict of objects to update in animation.
+        update_callback: Optional function(frame_idx, psi, t, objects) -> None
+            Called each frame to update custom elements.
+            objects is the dict returned by setup_callback.
 
     Returns:
         Matplotlib FuncAnimation object
@@ -163,6 +171,16 @@ def animate_wavefunction(
         >>> psi_frames = []  # List of wavefunctions at different times
         >>> anim = animate_wavefunction(x, psi_frames, dt=0.01)
         >>> plt.show()
+
+        >>> # With custom barrier visualization
+        >>> def setup(fig, axes, x, psi0):
+        ...     if not isinstance(axes, list):
+        ...         axes = [axes]
+        ...     for ax in axes:
+        ...         barrier = ax.axvspan(8, 12, alpha=0.2, color='red')
+        ...     return {'barrier': barrier}
+        >>> anim = animate_wavefunction(x, psi_frames, dt=0.01,
+        ...                             setup_callback=setup)
     """
     x_np = np.array(x)
     psi_frames_np = [np.array(psi) for psi in psi_frames]
@@ -225,6 +243,13 @@ def animate_wavefunction(
 
     plt.tight_layout()
 
+    # Call setup callback if provided
+    custom_objects = {}
+    if setup_callback is not None:
+        custom_objects = setup_callback(fig, axes, x_np, psi_frames_np[0])
+        if custom_objects is None:
+            custom_objects = {}
+
     def init():
         for line in lines:
             line.set_data([], [])
@@ -232,6 +257,7 @@ def animate_wavefunction(
 
     def animate(frame_idx):
         psi = psi_frames_np[frame_idx]
+        t = frame_idx * dt
 
         line_idx = 0
         if show_real_imag:
@@ -242,6 +268,10 @@ def animate_wavefunction(
         if show_probability:
             prob = np.abs(psi) ** 2
             lines[line_idx].set_data(x_np, prob)
+
+        # Call update callback if provided
+        if update_callback is not None:
+            update_callback(frame_idx, psi, t, custom_objects)
 
         return lines
 

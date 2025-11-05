@@ -4,6 +4,7 @@
 [![License](https://img.shields.io/github/license/sql-hkr/schr)](LICENSE)
 [![Python versions](https://img.shields.io/pypi/pyversions/schr)](https://pypi.org/project/schr/)
 [![CI](https://github.com/sql-hkr/schr/actions/workflows/ci.yml/badge.svg)](https://github.com/sql-hkr/schr/actions/workflows/ci.yml)
+[![codecov](https://codecov.io/gh/sql-hkr/schr/graph/badge.svg?token=R1VWS0N5UC)](https://codecov.io/gh/sql-hkr/schr)
 
 **Schr** is a high-performance Python framework for simulating quantum mechanical and quantum electrodynamics (QED) systems using GPU acceleration via [JAX](https://github.com/google/jax). Designed for researchers in computational physics, quantum optics, and atomic physics, it provides numerically rigorous implementations of time-dependent Schrödinger equation solvers and field-theoretic methods.
 
@@ -29,7 +30,7 @@ where $\psi(\mathbf{r}, t)$ is the wavefunction, $m$ is the particle mass, and $
 
 The primary solver implements the split-step Fourier method (SSFM), a pseudo-spectral technique that alternates between position and momentum representations:
 
-$$\psi(t + \Delta t) \approx e^{-i\hat{V}\Delta t/2} \, e^{-i\hat{T}\Delta t} \, e^{-i\hat{V}\Delta t/2} \, \psi(t) + O(\Delta t^3)$$
+$$\psi(t + \Delta t) \approx e^{-i\hat{V}\Delta t/2}e^{-i\hat{T}\Delta t}e^{-i\hat{V}\Delta t/2}\psi(t) + O(\Delta t^3)$$
 
 where $\hat{T} = -\nabla^2/(2m)$ is the kinetic energy operator and $\hat{V}$ is the potential energy operator.
 

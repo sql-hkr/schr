@@ -1,26 +1,20 @@
-"""Jaynes-Cummings model: atom-cavity coupling.
-
-This example demonstrates Rabi oscillations in the Jaynes-Cummings model
-with animated visualization of probability dynamics.
-"""
+"""Jaynes-Cummings model: atom-cavity coupling with Rabi oscillations."""
 
 import jax.numpy as jnp
 import matplotlib.pyplot as plt
-from matplotlib import animation
+from scipy.linalg import expm
+
+from schr.utils.paths import get_output_path
 
 omega_a = 1.0
 omega_c = 1.0
 g = 0.1
 max_photons = 20
-
 dim = 2 * (max_photons + 1)
 
 
 def build_jc_hamiltonian():
-    """Build the Jaynes-Cummings Hamiltonian matrix.
-
-    H = omega_a/2 sigma_z + omega_c a† a + g(a sigma_+ + a† sigma_-)
-    """
+    """Build Jaynes-Cummings Hamiltonian"""
     H = jnp.zeros((dim, dim), dtype=jnp.complex64)
 
     for n in range(max_photons + 1):
@@ -29,19 +23,13 @@ def build_jc_hamiltonian():
 
         H = H.at[idx_e_n, idx_e_n].add(omega_a / 2)
         H = H.at[idx_g_n, idx_g_n].add(-omega_a / 2)
-
         H = H.at[idx_g_n, idx_g_n].add(omega_c * n)
         H = H.at[idx_e_n, idx_e_n].add(omega_c * n)
 
         if n > 0:
-            idx_g_nm1 = n - 1
-            idx_e_n = max_photons + 1 + n
-            H = H.at[idx_e_n, idx_g_nm1].add(g * jnp.sqrt(n))
-
-        if n < max_photons:
-            idx_g_np1 = n + 1
-            idx_e_n = max_photons + 1 + n
-            H = H.at[idx_g_np1, idx_e_n].add(g * jnp.sqrt(n + 1))
+            idx_e_nm1 = max_photons + 1 + (n - 1)
+            H = H.at[idx_e_nm1, idx_g_n].add(g * jnp.sqrt(n))
+            H = H.at[idx_g_n, idx_e_nm1].add(g * jnp.sqrt(n))
 
     return H
 
@@ -54,6 +42,10 @@ psi0 = psi0.at[max_photons + 1].set(1.0)
 dt = 0.1
 num_steps = 1000
 
+# Compute time evolution operator using matrix exponential
+# U(dt) = exp(-i H dt)
+U_dt = expm(-1j * dt * H_jc)
+
 psi = psi0
 excited_prob = [1.0]
 photon_number = [0.0]
@@ -64,8 +56,8 @@ print("Evolving Jaynes-Cummings system...")
 psi_states = [psi0]
 
 for step in range(1, num_steps + 1):
-    psi = psi - 1j * dt * (H_jc @ psi)
-    psi = psi / jnp.linalg.norm(psi)
+    # Exact unitary evolution
+    psi = U_dt @ psi
 
     psi_states.append(psi)
 
@@ -80,93 +72,58 @@ for step in range(1, num_steps + 1):
 
     times.append(step * dt)
 
-print(f"Generated {len(psi_states)} state snapshots")
+Omega_R = 2 * g
+theory_excited = jnp.cos(Omega_R * jnp.array(times) / 2) ** 2
+max_error = jnp.max(jnp.abs(jnp.array(excited_prob) - theory_excited))
 
-# Theoretical Rabi frequency (for resonant case)
-Omega_R = 2 * g  # For initial state |e,0>
+energies = [float(jnp.real(jnp.conj(psi) @ H_jc @ psi)) for psi in psi_states]
+energy_drift = max(energies) - min(energies)
 
-# Create animated visualization
-print("Creating animation...")
-fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(10, 8))
+print(f"Rabi oscillations: Omega_R = {Omega_R:.4f}, Period = {2 * jnp.pi / Omega_R:.2f}")
+print(f"Max error from theory: {max_error:.6f}")
+print(f"Energy drift: {energy_drift:.2e} (relative: {energy_drift / abs(energies[0]):.2e})")
 
-# Initialize plots
-(line1,) = ax1.plot([], [], "b-", linewidth=2, label="Excited State Probability")
-(line_theory,) = ax1.plot(
-    times,
-    jnp.cos(Omega_R * jnp.array(times) / 2) ** 2,
-    "r--",
-    alpha=0.5,
-    linewidth=1.5,
-    label="Theory: cos^2(Omega*t/2)",
-)
-ax1.set_xlim(0, times[-1])
-ax1.set_ylim(-0.1, 1.1)
-ax1.set_xlabel("Time (a.u.)")
-ax1.set_ylabel("Excited State Probability")
-ax1.legend()
-ax1.set_title("Rabi Oscillations in Jaynes-Cummings Model")
-ax1.grid(True, alpha=0.3)
+fig, (ax1, ax2, ax3) = plt.subplots(3, 1, figsize=(10, 12))
 
-(line2,) = ax2.plot([], [], "g-", linewidth=2)
-ax2.set_xlim(0, times[-1])
-ax2.set_ylim(-0.1, max(photon_number) * 1.1)
-ax2.set_xlabel("Time (a.u.)")
-ax2.set_ylabel("Average Photon Number")
-ax2.set_title("Photon Number Evolution")
-ax2.grid(True, alpha=0.3)
-
-plt.tight_layout()
-
-
-def init():
-    line1.set_data([], [])
-    line2.set_data([], [])
-    return line1, line2
-
-
-def animate(frame):
-    line1.set_data(times[: frame + 1], excited_prob[: frame + 1])
-    line2.set_data(times[: frame + 1], photon_number[: frame + 1])
-    return line1, line2
-
-
-anim = animation.FuncAnimation(
-    fig, animate, init_func=init, frames=len(times), interval=20, blit=True
-)
-
-# Save animation
-print("Saving animation...")
-anim.save("jaynes_cummings.mp4", writer="ffmpeg", fps=30, dpi=150)
-print("Animation saved to jaynes_cummings.mp4")
-
-# Also save static plot
-fig2, (ax1, ax2) = plt.subplots(2, 1, figsize=(10, 8))
-
-ax1.plot(times, excited_prob, label="Numerical", linewidth=2)
+ax1.plot(times, excited_prob, "b-", label="Numerical", linewidth=2)
 ax1.plot(
-    times,
-    jnp.cos(Omega_R * jnp.array(times) / 2) ** 2,
-    "--",
-    label=f"Theory: cos^2(Omega*t/2), Omega={Omega_R:.2f}",
-    linewidth=2,
+    times, theory_excited, "r--", label=r"Theory: $\cos^2(\Omega_R t/2)$", linewidth=2, alpha=0.7
 )
 ax1.set_xlabel("Time (a.u.)")
 ax1.set_ylabel("Excited State Probability")
 ax1.legend()
-ax1.set_title("Rabi Oscillations in Jaynes-Cummings Model")
+ax1.set_title("Rabi Oscillations")
 ax1.grid(True, alpha=0.3)
-ax1.set_ylim([-0.1, 1.1])
+ax1.set_ylim([-0.05, 1.05])
 
-ax2.plot(times, photon_number, linewidth=2)
+ax2.plot(times, photon_number, "g-", linewidth=2)
 ax2.set_xlabel("Time (a.u.)")
-ax2.set_ylabel("Average Photon Number")
+ax2.set_ylabel("Average Photon Number ⟨n⟩")
 ax2.set_title("Photon Number Evolution")
 ax2.grid(True, alpha=0.3)
 
-plt.tight_layout()
-plt.savefig("jaynes_cummings.png", dpi=150)
+ax3.plot(times, energies, "purple", linewidth=2)
+ax3.set_xlabel("Time (a.u.)")
+ax3.set_ylabel("Total Energy (a.u.)")
+ax3.set_title(f"Energy Conservation (drift = {energy_drift:.2e})")
+ax3.grid(True, alpha=0.3)
 
-print(f"\nRabi frequency: Omega = {Omega_R:.4f}")
-print(f"Oscillation period: T = {2 * jnp.pi / Omega_R:.2f}")
+plt.tight_layout()
+plt.savefig(get_output_path("jaynes_cummings", "jaynes_cummings.png"), dpi=150, bbox_inches="tight")
+print("Figure saved to jaynes_cummings/jaynes_cummings.png")
+
+norms = [jnp.linalg.norm(psi) for psi in psi_states]
+norm_drift = max(norms) - min(norms)
+
+if max_error < 0.01 and energy_drift / abs(energies[0]) < 0.01 and norm_drift < 1e-4:
+    print("✓ All verification checks passed")
+else:
+    print("⚠ Some checks failed:")
+    if max_error >= 0.01:
+        print(f"  - Theory error: {max_error:.6f}")
+    if energy_drift / abs(energies[0]) >= 0.01:
+        print(f"  - Energy drift: {energy_drift / abs(energies[0]):.2e}")
+    if norm_drift >= 1e-4:
+        print(f"  - Norm drift: {norm_drift:.2e}")
 
 plt.show()

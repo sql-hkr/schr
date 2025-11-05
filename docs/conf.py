@@ -18,6 +18,7 @@ extensions = [
     "sphinx.ext.viewcode",
     "sphinx.ext.todo",
     "myst_parser",
+    "sphinx.ext.napoleon",
 ]
 
 # MyST parser configuration
